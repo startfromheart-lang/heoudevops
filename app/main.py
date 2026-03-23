@@ -156,6 +156,28 @@ SCRIPT_MAPPING = {
 app = FastAPI(title="Secure Webhook Deployment Service", version="1.0.0")
 
 
+def _ensure_proactor_event_loop() -> None:
+    """Ensure that the ProactorEventLoop is being used on Windows platforms.
+    
+    This is necessary because the default SelectorEventLoop on Windows
+    does not support subprocess operations, which are critical for deployment.
+    """
+    if sys.platform != 'win32':
+        return
+        
+    try:
+        # Check if we're already using ProactorEventLoop
+        policy = asyncio.get_event_loop_policy()
+        if isinstance(policy, asyncio.WindowsProactorEventLoopPolicy):
+            return
+            
+        # If not, set the correct policy
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+        LOGGER.info("Successfully set WindowsProactorEventLoopPolicy")
+    except Exception as e:
+        LOGGER.warning("Failed to set ProactorEventLoopPolicy: %s", e)
+
+
 @app.on_event("startup")
 async def _verify_event_loop_on_startup() -> None:
     """Verify and ensure correct event loop configuration on application startup."""
