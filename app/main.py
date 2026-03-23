@@ -78,10 +78,15 @@ async def _run_deploy_script(script_path: Path, log_path: Path, code_flag: str, 
 
     # Convert Windows path to POSIX style for bash compatibility
     script_path_str = str(script_path).replace("\\", "/")
-    # Convert to WSL path if on Windows
+    # Convert to WSL path only if using WSL bash
     if os.name == 'nt' and script_path_str[1] == ':':
-        drive = script_path_str[0].lower()
-        script_path_str = f'/mnt/{drive}' + script_path_str[2:]
+        # Check if using WSL bash (contains 'wsl' in the path or BASH_EXECUTABLE)
+        bash_exe = BASH_EXECUTABLE.lower()
+        is_wsl = 'wsl' in bash_exe or 'wsl.exe' in bash_exe
+        if is_wsl:
+            drive = script_path_str[0].lower()
+            script_path_str = f'/mnt/{drive}' + script_path_str[2:]
+        # Otherwise keep the Windows POSIX-style path (e.g., D:/... or /d/...) for Git Bash/Cygwin
     process = await create_subprocess_exec(
         BASH_EXECUTABLE,
         script_path_str,
