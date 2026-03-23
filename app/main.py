@@ -221,10 +221,15 @@ async def _run_deploy_script(script_path: Path, log_path: Path, code_flag: str, 
     # Convert Windows path to POSIX style for bash compatibility
     script_path_str = str(script_path).replace("\\", "/")
     # Convert to Git Bash/WSL path format on Windows
-    if os.name == 'nt' and script_path_str[1] == ':':
+    if os.name == 'nt' and len(script_path_str) >= 2 and script_path_str[1] == ':':
         drive = script_path_str[0].lower()
-        # Use Git Bash format /c/... which works with both Git Bash and WSL
-        script_path_str = f'/{drive}' + script_path_str[2:]
+        # Check if using WSL bash (path contains /mnt/)
+        if '/mnt/' in BASH_EXECUTABLE or BASH_EXECUTABLE.startswith('/usr/'):
+            # WSL format: /mnt/d/...
+            script_path_str = f'/mnt/{drive}' + script_path_str[2:]
+        else:
+            # Git Bash format: /d/...
+            script_path_str = f'/{drive}' + script_path_str[2:]
     process = await _safe_create_subprocess_exec(
         BASH_EXECUTABLE,
         script_path_str,
