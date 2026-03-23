@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动化部署服务 - 项目介绍</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #555;
+            margin-top: 30px;
+        }
+        .service-badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 15px;
+            margin: 2px;
+            font-size: 14px;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        pre code {
+            background: none;
+            padding: 0;
+        }
+        .endpoint {
+            background: #f0f7ff;
+            border-left: 4px solid #667eea;
+            padding: 10px 15px;
+            margin: 10px 0;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .info {
+            background: #d1ecf1;
+            border: 1px solid #17a2b8;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        ul {
+            padding-left: 20px;
+        }
+        li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 自动化部署服务</h1>
+        <p>这是一个基于 FastAPI 的 Webhook 自动化部署服务，用于监听 Gitee 仓库的推送事件并自动触发 Java 服务的部署。</p>
+
+        <h2>📦 支持的服务</h2>
+        <div>
+            <span class="service-badge">aihoo-patient-api</span>
+            <span class="service-badge">aihoo-doctor-api</span>
+            <span class="service-badge">aihoo-admin</span>
+        </div>
+
+        <h2>🎯 主要功能</h2>
+        <ul>
+            <li><strong>Webhook 监听</strong>：接收 Gitee 仓库推送事件</li>
+            <li><strong>自动部署</strong>：代码变更后自动拉取、构建、重启服务</li>
+            <li><strong>智能过滤</strong>：仅当相关文件变更时触发部署</li>
+            <li><strong>安全认证</strong>：通过 Token 验证请求来源</li>
+            <li><strong>进程管理</strong>：自动终止旧进程，启动新服务</li>
+        </ul>
+
+        <h2>📝 使用方法</h2>
+
+        <h3>1. 启动服务</h3>
+        <pre><code>python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload</code></pre>
+
+        <h3>2. 触发部署</h3>
+        <div class="endpoint">
+            <strong>POST</strong> <code>/do?code_flag=&lt;服务名称&gt;&force=false</code>
+        </div>
+
+        <h4>请求示例：</h4>
+        <pre><code>curl -X POST "http://localhost:8000/do?code_flag=aihoo-patient-api" \\
+  -H "X-Gitee-Token: githook@090909" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "ref": "refs/heads/master",
+    "commits": [
+      {
+        "modified": ["aihoo-patient-api/src/main/java/com/example/Service.java"]
+      }
+    ]
+  }'</code></pre>
+
+        <h4>参数说明：</h4>
+        <ul>
+            <li><code>code_flag</code>：服务标识（aihoo-patient-api、aihoo-doctor-api、aihoo-admin）</li>
+            <li><code>force</code>：是否强制部署（默认 false，跳过文件变更检查）</li>
+            <li><code>X-Gitee-Token</code>：必需，值为 <code>githook@090909</code></li>
+        </ul>
+
+        <h2>⚙️ 环境变量配置</h2>
+        <ul>
+            <li><code>WEBHOOK_HOST</code>：监听地址（默认 0.0.0.0）</li>
+            <li><code>WEBHOOK_PORT</code>：监听端口（默认 8000）</li>
+            <li><code>ALLOWED_REFS</code>：允许触发部署的分支，逗号分隔（如：master,develop）</li>
+            <li><code>BASH_EXECUTABLE</code>：Bash 可执行文件路径（默认 bash）</li>
+        </ul>
+
+        <h2>🔄 部署流程</h2>
+        <ol>
+            <li>接收 Webhook 请求</li>
+            <li>验证 Token 和请求格式</li>
+            <li>检查分支是否在允许列表中（如已配置）</li>
+            <li>检查是否有相关文件变更（除非 force=true）</li>
+            <li>执行部署脚本：
+                <ul>
+                    <li>拉取最新代码</li>
+                    <li>Maven 构建（mvn clean package -DskipTests）</li>
+                    <li>停止旧进程</li>
+                    <li>启动新服务</li>
+                </ul>
+            </li>
+            <li>记录日志</li>
+        </ol>
+
+        <h2>📄 日志文件</h2>
+        <ul>
+            <li><code>aihoo-patient-api-deploy.log</code>：患者 API 部署日志</li>
+            <li><code>aihoo-doctor-api-deploy.log</code>：医生 API 部署日志</li>
+            <li><code>aihoo-admin-deploy.log</code>：管理后台部署日志</li>
+        </ul>
+
+        <div class="warning">
+            <strong>⚠️ 注意事项</strong>
+            <ul>
+                <li>确保服务器已安装 Git、Maven、Java 运行环境</li>
+                <li>确保 Git SSH 密钥已配置，可访问 Gitee 仓库</li>
+                <li>Windows 环境下需要配置 WSL 或 Git Bash</li>
+                <li>生产环境建议使用 Supervisor 或 systemd 管理服务</li>
+            </ul>
+        </div>
+
+        <div class="info">
+            <strong>💡 提示</strong>
+            <ul>
+                <li>使用 <code>force=true</code> 可以强制部署，跳过文件变更检查</li>
+                <li>相同服务的部署会自动取消之前的部署任务</li>
+                <li>部署日志会同时输出到控制台和文件</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>
