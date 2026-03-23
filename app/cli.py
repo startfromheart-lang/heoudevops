@@ -2,15 +2,8 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import os
-import sys
 from typing import Optional
-
-# Set ProactorEventLoop for Windows to support subprocess operations
-# This must be done BEFORE any event loop is created
-if sys.platform == 'win32':
-    asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
 import uvicorn
 
