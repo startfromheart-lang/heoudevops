@@ -223,8 +223,16 @@ async def _run_deploy_script(script_path: Path, log_path: Path, code_flag: str, 
     # Convert to Git Bash/WSL path format on Windows
     if os.name == 'nt' and script_path_str[1] == ':':
         drive = script_path_str[0].lower()
-        # Use Git Bash format /c/... which works with both Git Bash and WSL
-        script_path_str = f'/{drive}' + script_path_str[2:]
+        # Detect if we're using WSL bash or Git Bash
+        # WSL bash typically has path like /usr/bin/bash or C:\Windows\System32\bash.exe
+        # Git Bash typically has path like C:\Program Files\Git\bin\bash.exe
+        is_wsl_bash = BASH_EXECUTABLE == 'bash' or '/usr/bin/bash' in BASH_EXECUTABLE.replace('\\', '/').lower() or 'system32\\bash.exe' in BASH_EXECUTABLE.replace('\\', '/').lower()
+        if is_wsl_bash:
+            # WSL uses /mnt/d/... format
+            script_path_str = f'/mnt/{drive}' + script_path_str[2:]
+        else:
+            # Git Bash uses /c/... format
+            script_path_str = f'/{drive}' + script_path_str[2:]
     process = await _safe_create_subprocess_exec(
         BASH_EXECUTABLE,
         script_path_str,
