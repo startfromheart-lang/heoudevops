@@ -76,12 +76,18 @@ async def _run_deploy_script(script_path: Path, log_path: Path, code_flag: str, 
             except Exception as e:
                 LOGGER.error("Error terminating old process for %s: %s", code_flag, e)
 
-    # Convert Windows path to POSIX style for bash compatibility
-    script_path_str = str(script_path).replace("\\", "/")
-    # Convert to WSL path if on Windows
-    if os.name == 'nt' and script_path_str[1] == ':':
-        drive = script_path_str[0].lower()
-        script_path_str = f'/mnt/{drive}' + script_path_str[2:]
+    # 使用相对路径调用脚本，这样就不需要处理Windows路径转换问题
+    # 因为我们已经设置了cwd为BASE_DIR
+    script_relative = script_path.relative_to(BASE_DIR)
+    script_path_str = str(script_relative).replace("\\", "/")
+    
+    # Windows平台需要特殊处理
+    if os.name == 'nt':
+        # 使用完整的bash命令，避免WSL与Git Bash的路径问题
+        # 使用 ./ 前缀执行当前目录下的脚本
+        if not script_path_str.startswith('./'):
+            script_path_str = './' + script_path_str
+    
     process = await create_subprocess_exec(
         BASH_EXECUTABLE,
         script_path_str,
